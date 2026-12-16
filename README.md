@@ -13,7 +13,7 @@ open-appsec smartsync service is in charge of correlating learning data from mul
 
 ### Prequisites
 
-In order to build the service process - golang 1.18 must be deployed on build machine.
+Use Go 1.25 or newer to build the service. The container build uses Go 1.27.5.
 Instructions how to install golang can be found here: https://go.dev/doc/install
 
 (The above is not needed when building the service as a container)
@@ -32,7 +32,7 @@ Instructions how to install golang can be found here: https://go.dev/doc/install
 ### Building smartsync service container
 
 1. Clone this repository 
-2. Build docker image using docker client
+2. Build the image from the repository root using Docker BuildKit
 
 ```bash
  $ git clone https://github.com/openappsec/smartsync.git

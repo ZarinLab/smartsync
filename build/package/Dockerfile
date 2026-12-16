@@ -1,45 +1,26 @@
-############################
-# STEP 1 build executable binary
-############################
-# golang alpine 1.18
-FROM golang:1.18-alpine as builder
+# syntax=docker/dockerfile:1.19.0@sha256:b6afd42430b15f2d2a4c5a02b919e98a525b785b1aaff16747d2f623364e39b6
+FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS builder
+WORKDIR /src
+ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOWORK=off
+COPY go.mod go.sum ./
+COPY dependencies/ ./dependencies/
+RUN sha256sum go.mod go.sum > /tmp/modules.sha256 && \
+    go mod download && go mod verify && sha256sum -c /tmp/modules.sha256
+COPY cmd/ ./cmd/
+COPY internal/ ./internal/
+COPY models/ ./models/
+RUN --network=none go build -mod=readonly -trimpath -buildvcs=false \
+    -ldflags="-w -s" -o /out/app ./cmd/server/
 
-RUN mkdir /app
-WORKDIR /app
-
-COPY . .
-
-# update path to dependencies.
-ENV GOMODCACHE /vendor
-
-# Build the binary
-RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -a -installsuffix cgo -o /go/bin/app ./cmd/server/
-
-############################
-# STEP 2 build a small image
-############################
-# alpine linux 3.13.6
-FROM alpine@sha256:e15947432b813e8ffa90165da919953e2ce850bef511a0ad1287d7cb86de84b5
-
-# Copy our static executable
-COPY --from=builder /go/bin/app /go/bin/app
-
-# Copy configuration files
-COPY --from=builder /app/configs/* ./configs/
-
-# Create appuser so as not to run as root
-RUN adduser -D -g '' appuser
-
-RUN apk add libcap
-RUN setcap CAP_NET_BIND_SERVICE=+eip /go/bin/app
-
-# Use an unprivileged user.
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+COPY --from=builder /out/app /go/bin/app
+COPY configs/ /configs/
+COPY LICENSE /usr/share/licenses/openappsec/LICENSE
+RUN apk add --no-cache libcap=2.78-r1 && \
+    adduser -D -u 1000 -g '' appuser && \
+    setcap cap_net_bind_service=+eip /go/bin/app && \
+    getcap /go/bin/app | grep -q 'cap_net_bind_service=eip'
 USER appuser
-
-ENV APPSEC_MODE "standalone"
-# Port on which the service will be exposed.
-EXPOSE 80
-EXPOSE 8080
-
-# Run the app binary.
+ENV APPSEC_MODE=standalone
+EXPOSE 80 8080
 ENTRYPOINT ["/go/bin/app"]
