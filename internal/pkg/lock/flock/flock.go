@@ -64,8 +64,18 @@ func NewAdapter(conf Configuration) (*Adapter, error) {
 	if ttl <= 0 {
 		return nil, errors.New("flock.ttl must be positive")
 	}
-	if err := os.MkdirAll(root, 0750); err != nil {
+	// Require the configured volume to be mounted and writable. Never create
+	// a missing data root on the container filesystem.
+	probe, err := os.CreateTemp(root, ".smartsync-startup-*")
+	if err != nil {
 		return nil, err
+	}
+	closeErr := probe.Close()
+	if err := os.Remove(probe.Name()); err != nil {
+		return nil, err
+	}
+	if closeErr != nil {
+		return nil, closeErr
 	}
 	// Standalone mode has one owner. Discard only our stale lock markers.
 	entries, err := os.ReadDir(root)

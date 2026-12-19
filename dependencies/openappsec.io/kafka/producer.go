@@ -41,7 +41,7 @@ func NewProducer() *Producer {
 	return &Producer{}
 }
 
-//Initialize initializes the parameters for a connection to kafka server as a producer
+// Initialize initializes the parameters for a connection to kafka server as a producer
 // These configuration fields are required in order to connect:
 // brokers, topic
 func (p *Producer) Initialize(kafkaConfiguration ProducerConfig) error {
@@ -134,7 +134,7 @@ func (p *Producer) defaultDialer() *kafkago.Dialer {
 	return &kafkago.Dialer{
 		Timeout:   timeout,
 		DualStack: true,
-		TLS:       &tls.Config{},
+		TLS:       &tls.Config{MinVersion: tls.VersionTLS12},
 	}
 }
 

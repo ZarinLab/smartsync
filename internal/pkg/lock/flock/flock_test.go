@@ -72,3 +72,13 @@ func TestSingleOwnerAndRetry(t *testing.T) {
 		t.Fatal("unrelated file removed")
 	}
 }
+
+func TestMissingVolume(t *testing.T) {
+	root := t.TempDir() + "/missing"
+	if _, err := NewAdapter(settings(root)); err == nil {
+		t.Fatal("missing volume accepted")
+	}
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Fatal("created a missing volume")
+	}
+}

@@ -8,4 +8,4 @@ trivy version
 jq -c '.Results[] | {Target,Type,count:(.Vulnerabilities // [] | length)}' "$report"
 jq -c '.Results[].Vulnerabilities[]? | {Severity,VulnerabilityID,PkgName,InstalledVersion,FixedVersion}' "$report"
 jq -e 'any(.Results[]; .Type=="alpine") and any(.Results[]; .Type=="gobinary") and
-  all(.Results[].Vulnerabilities[]?; .Severity!="HIGH" and .Severity!="CRITICAL")' "$report"
+  all(.Results[].Vulnerabilities[]?; .Severity!="MEDIUM" and .Severity!="HIGH" and .Severity!="CRITICAL")' "$report"

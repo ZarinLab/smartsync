@@ -23,15 +23,22 @@ func TestGetFileRaw(t *testing.T) {
 		if r.Header.Get(tenantIDHeader) != "sample" {
 			t.Error("tenant header missing")
 		}
+		var payload []byte
 		switch r.URL.Path {
 		case "/plain":
-			w.Write(plain)
+			payload = plain
 		case "/compressed":
-			w.Write(compressed.Bytes())
+			payload = compressed.Bytes()
 		case "/truncated":
-			w.Write(compressed.Bytes()[:compressed.Len()-3])
+			payload = compressed.Bytes()[:compressed.Len()-3]
 		default:
 			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		if _, err := bytes.NewReader(payload).WriteTo(w); err != nil {
+			t.Error(err)
 		}
 	}))
 	defer server.Close()

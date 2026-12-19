@@ -14,6 +14,7 @@
 package responses
 
 import (
+	"bytes"
 	"context"
 	"net/http"
 
@@ -41,6 +42,8 @@ func debugLogResponse(ctx context.Context, code int, body []byte) {
 
 func setDefaultHeaders(w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json; charset=UTF-8")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
 }
 
 func httpWriteError(ctx context.Context, w http.ResponseWriter) {
@@ -57,7 +60,7 @@ func HTTPReturn(ctx context.Context, w http.ResponseWriter, code int, body []byt
 	setDefaultHeaders(w)
 	w.WriteHeader(code)
 
-	if _, err := w.Write(body); err != nil {
+	if _, err := bytes.NewReader(body).WriteTo(w); err != nil {
 		if err == http.ErrHandlerTimeout {
 			log.WithContextAndFields(ctx,
 				log.Fields{
