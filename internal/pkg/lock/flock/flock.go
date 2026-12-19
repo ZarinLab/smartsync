@@ -15,10 +15,12 @@ package flock
 
 import (
 	"context"
-	"io/ioutil"
+	"crypto/sha256"
+	"fmt"
 	"os"
-	"path"
+	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"openappsec.io/errors"
@@ -41,8 +43,11 @@ type Configuration interface {
 
 // Adapter for simple flock
 type Adapter struct {
-	root string
-	ttl  time.Duration
+	root    string
+	ttl     time.Duration
+	mu      sync.Mutex
+	timers  map[string]*time.Timer
+	stopped bool
 }
 
 // NewAdapter create a new flock adapter
@@ -56,79 +61,95 @@ func NewAdapter(conf Configuration) (*Adapter, error) {
 		return nil, errors.Wrap(err, "failed to load ttl")
 	}
 
-	a := &Adapter{
-		root: root,
-		ttl:  ttl,
+	if ttl <= 0 {
+		return nil, errors.New("flock.ttl must be positive")
 	}
-
-	err = os.MkdirAll(root, 0750)
-	if err != nil && !os.IsExist(err) {
+	if err := os.MkdirAll(root, 0750); err != nil {
 		return nil, err
 	}
-
-	dir, err := ioutil.ReadDir(root)
+	// Standalone mode has one owner. Discard only our stale lock markers.
+	entries, err := os.ReadDir(root)
 	if err != nil {
-		log.Warnf("fail to read dir: %v, err: %v", root, err)
-		return a, err
+		return nil, err
 	}
-	for _, d := range dir {
-		err = os.RemoveAll(path.Join([]string{root, d.Name()}...))
-		if err != nil {
-			log.Warnf("fail to remove dir contents: %v, err: %v", d.Name(), err)
+	for _, entry := range entries {
+		if entry.Type().IsRegular() && strings.HasPrefix(entry.Name(), markerPrefix) {
+			if err := os.Remove(filepath.Join(root, entry.Name())); err != nil {
+				return nil, err
+			}
 		}
 	}
-	return a, nil
+	return &Adapter{root: root, ttl: ttl, timers: make(map[string]*time.Timer)}, nil
 }
 
-// Lock locks a key using a file
+const markerPrefix = ".smartsync-lock-"
+
+func (a *Adapter) marker(key string) string {
+	return filepath.Join(a.root, fmt.Sprintf("%s%x", markerPrefix, sha256.Sum256([]byte(key))))
+}
+
+// Lock reserves a learning window until expiry or explicit release.
 func (a *Adapter) Lock(ctx context.Context, key string) bool {
-	key = strings.Replace(key, "/", "-", -1)
-	f, err := os.Open(a.root + key)
-	defer f.Close()
-	if !os.IsNotExist(err) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.stopped || a.timers[key] != nil {
 		return false
 	}
-	fh, err := os.Create(a.root + key)
+	marker := a.marker(key)
+	file, err := os.OpenFile(marker, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
-		log.WithContext(ctx).Errorf("failed to acquire lock, err: %v", err)
+		log.WithContext(ctx).Errorf("failed to acquire lock: %v", err)
 		return false
 	}
-	defer fh.Close()
-	go func() {
-		time.Sleep(a.ttl)
-		log.WithContext(ctx).Infof("release lock: %v", key)
-		err := os.Remove(a.root + key)
-		if err != nil {
-			log.WithContext(ctx).Warnf("failed to delete lock, err: %v", err)
+	if err := file.Close(); err != nil {
+		os.Remove(marker)
+		return false
+	}
+
+	var timer *time.Timer
+	timer = time.AfterFunc(a.ttl, func() {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+		// A retry can acquire the same key before this callback executes.
+		if a.timers[key] != timer {
+			return
 		}
-	}()
+		if err := a.release(key); err != nil {
+			log.Warnf("failed to expire lock: %v", err)
+		}
+	})
+	a.timers[key] = timer
 	return true
 }
 
-// Unlock the lock of a given key
-func (a *Adapter) Unlock(ctx context.Context, key string) error {
-	key = strings.Replace(key, "/", "-", -1)
-	log.WithContext(ctx).Infof("unlocking: %v", key)
-	err := os.Remove(a.root + key)
-	if err != nil {
-		err = errors.Wrapf(err, "failed to unlock, key: %v", key)
-	}
-	return err
-}
-
-// TearDown clean up old locks
-func (a *Adapter) TearDown(ctx context.Context) error {
-	log.WithContext(ctx).Info("tear down")
-	dir, err := ioutil.ReadDir(a.root)
-	if err != nil {
-		log.Warnf("fail to read dir: %v, err: %v", a.root, err)
-		return err
-	}
-	for _, d := range dir {
-		err = os.RemoveAll(path.Join([]string{a.root, d.Name()}...))
-		if err != nil {
-			log.Warnf("fail to remove dir contents: %v, err: %v", d.Name(), err)
+// release must be called with mu held.
+func (a *Adapter) release(key string) error {
+	if timer := a.timers[key]; timer != nil {
+		timer.Stop()
+		delete(a.timers, key)
+		if err := os.Remove(a.marker(key)); err != nil && !os.IsNotExist(err) {
+			return err
 		}
 	}
 	return nil
+}
+
+func (a *Adapter) Unlock(_ context.Context, key string) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.release(key)
+}
+
+// TearDown releases this process's markers without removing unrelated files.
+func (a *Adapter) TearDown(_ context.Context) error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.stopped = true
+	var first error
+	for key := range a.timers {
+		if err := a.release(key); err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
 }

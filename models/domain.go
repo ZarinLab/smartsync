@@ -45,28 +45,28 @@ type SyncHandler interface {
 	SetCompressionEnabled()
 }
 
-//EventTypeEnum enum for event types
+// EventTypeEnum enum for event types
 type EventTypeEnum string
 
-//events type enums
+// events type enums
 const (
 	EventTypeParam  = "parameterName"
 	EventTypeSource = "source"
 )
 
-//TuneEvent defines a tuning decision
+// TuneEvent defines a tuning decision
 type TuneEvent struct {
 	Decision   string        `json:"decision"`
 	EventType  EventTypeEnum `json:"eventType"`
 	EventTitle string        `json:"eventTitle"`
 }
 
-//TuningEvents defines multiple decisions
+// TuningEvents defines multiple decisions
 type TuningEvents struct {
 	Decisions []TuneEvent `json:"decisions"`
 }
 
-//ConfidenceParams defines the parameters for the confidence calculator
+// ConfidenceParams defines the parameters for the confidence calculator
 type ConfidenceParams struct {
 	MinSources     int
 	MinIntervals   int

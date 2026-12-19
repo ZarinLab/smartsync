@@ -1,46 +1,53 @@
-# Build SmartSync for Linux
+# Build SmartSync
 
-Build a Linux amd64 server from a clean checkout on a Linux amd64 machine.
-The commands below target revision `8e4d8b67297c6ac3e9b266c32b0fd1a04b36e67b`.
-Use Go 1.26.12 and keep the repository's `dependencies/` directory with
-the source. The module file resolves several imports there.
+[Overview](README.md) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md)
 
-## Prepare the module cache
+Use a clean checkout or the source archive from the [latest release](https://github.com/ZarinLab/smartsync/releases/latest). Keep `dependencies/` with the source. It contains local Go modules referenced by [go.mod](go.mod).
 
-Run these commands in Bash at the repository root with access to a trusted
-Go module proxy. Use your approved proxy URL if your network requires one.
-There is no direct VCS fallback. Keep the same shell for both stages.
+## Verify a release
 
-```bash
-set -euo pipefail
-out=$(mktemp -d)
-export GOWORK=off GOTOOLCHAIN=local GOENV=off
-export GOOS=linux GOARCH=amd64 CGO_ENABLED=0
-export GOPATH="$out/gopath" GOMODCACHE="$out/gopath/pkg/mod"
-export GOPROXY=https://proxy.golang.org GOVCS='*:off'
-sha256sum go.mod go.sum > "$out/modules.sha256"
-go list -mod=readonly -deps ./... > "$out/packages.txt"
-sha256sum -c "$out/modules.sha256"
+Download the named source archive and `SHA256SUMS` into an empty directory. On Linux, run these commands from that directory.
+
+```sh
+sha256sum -c SHA256SUMS
+tar -xzf smartsync-v0.1.0-source.tar.gz
+cd smartsync-v0.1.0
 ```
 
-## Compile without network access
+## Build and test the image
 
-Disconnect the build environment from the network after staging the source,
-toolchain and module cache. Keep checksum verification enabled during
-preparation. A missing dependency should stop the offline build.
+Use Docker with BuildKit on Linux amd64 or with amd64 emulation. The [Dockerfile](build/package/Dockerfile) pins the frontend, Go 1.27.5 builder and Alpine runtime by digest. Staging requires the image registry, Go module proxy, checksum service and Alpine package repositories. The Go checks and compilation run with networking disabled.
 
-```bash
+```sh
+docker build --platform linux/amd64 -f build/package/Dockerfile -t smartsync:check .
+./scripts/smoke.sh smartsync:check
+```
+
+The smoke test starts a non-root container with temporary storage and no uplink. It checks liveness on port 80, readiness on 8080 and a clean stop on SIGTERM. It makes no requests to a real learning store.
+
+## Build without Docker
+
+On Linux amd64, stage Go 1.27.5 and the modules in a clean environment. Run from the source root in the same shell. The example uses the public Go proxy without a direct VCS fallback. Use an approved mirror if required.
+
+```sh
+set -eu
+export GOENV=off GOTOOLCHAIN=local GOWORK=off GOVCS='*:off'
+export GOPROXY=https://proxy.golang.org
+work=$(mktemp -d)
+export GOPATH="$work/go" GOMODCACHE="$work/go/pkg/mod"
+sha256sum go.mod go.sum > "$work/modules.sha256"
+go mod download
+go mod verify
+sha256sum -c "$work/modules.sha256"
+```
+
+Disconnect the build environment after staging. The [check script](scripts/check.sh) disables module downloads and CGO, checks formatting, runs vet and tests, then builds a native executable without local source paths or VCS metadata.
+
+```sh
 export GOPROXY=off
-go build -mod=readonly -trimpath -buildvcs=false -ldflags='-w -s' \
-  -o "$out/smartsync.linux-amd64" ./cmd/server
-go test -mod=readonly -buildvcs=false ./...
-sha256sum -c "$out/modules.sha256"
-go version -m "$out/smartsync.linux-amd64"
-sha256sum "$out/smartsync.linux-amd64"
+./scripts/check.sh
+sha256sum -c "$work/modules.sha256"
+sha256sum out/smartsync
 ```
 
-Check the printed build settings for `GOOS=linux`, `GOARCH=amd64` and
-`CGO_ENABLED=0`. Packages that report `[no test files]` received a
-compilation check only. The executable stays in the temporary output
-directory. These steps do not start a service, build an image or publish
-anything.
+Confirm `GOOS=linux`, `GOARCH=amd64` and `CGO_ENABLED=0` in the printed build settings. Preserve the [configuration files](configs/bootstrapConfig.yaml) and [error catalogue](configs/error-responses.json) under `configs/` in the working directory. Review the [runtime settings](docs/operations.md) before starting a service.

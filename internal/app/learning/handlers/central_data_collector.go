@@ -44,107 +44,54 @@ func (c *CentralDataCollector) NewDataStruct() interface{} {
 	return &models.CentralDataWrapper{}
 }
 
-// MergeData merges the provided data into the centralized data collector
+// MergeData combines agents in arrival order. Ignore missing payloads and
+// keep independent maps so a later merge cannot change the original input.
 func (c *CentralDataCollector) MergeData(data interface{}) {
-	log.Debugf("CentralDataCollector.MergeData ids: %+v", c.ids)
-	centralData, ok := data.(*models.CentralDataWrapper)
-	if !ok || centralData == nil {
+	wrapper, ok := data.(*models.CentralDataWrapper)
+	if !ok || wrapper == nil || wrapper.Data == nil {
 		return
 	}
 	if c.data == nil {
-		c.data = &models.CentralData{
-			TrustedSources: []*string{},
-			Logger:         map[string]models.LoggerEntry{},
+		c.data = &models.CentralData{Logger: make(map[string]models.LoggerEntry)}
+	}
+	incoming := wrapper.Data
+	c.data.TrustedSources = mergeSources(c.data.TrustedSources, incoming.TrustedSources)
+	for key, item := range incoming.Logger {
+		entry := c.data.Logger[key]
+		entry.TotalSources = mergeSources(entry.TotalSources, item.TotalSources)
+		entry.Indicators = mergeGroups(entry.Indicators, item.Indicators)
+		entry.Types = mergeGroups(entry.Types, item.Types)
+		c.data.Logger[key] = entry
+	}
+}
+
+func mergeGroups(dst, src map[string][]*string) map[string][]*string {
+	if dst == nil {
+		dst = make(map[string][]*string, len(src))
+	}
+	for key, items := range src {
+		dst[key] = mergeSources(dst[key], items)
+	}
+	return dst
+}
+
+// Retain the first occurrence of each value, even within a single batch.
+func mergeSources(previous, incoming []*string) []*string {
+	seen := make(map[string]struct{}, len(previous)+len(incoming))
+	result := make([]*string, 0, len(previous)+len(incoming))
+	for _, group := range [][]*string{previous, incoming} {
+		for _, value := range group {
+			if value == nil {
+				continue
+			}
+			if _, ok := seen[*value]; ok {
+				continue
+			}
+			seen[*value] = struct{}{}
+			result = append(result, value)
 		}
 	}
-	// Merge TrustedSources - use map for deduplication then convert to pointers
-	trustedMap := make(map[string]*string)
-	for _, srcPtr := range c.data.TrustedSources {
-		trustedMap[*srcPtr] = srcPtr
-	}
-	for _, srcPtr := range centralData.Data.TrustedSources {
-		if _, exists := trustedMap[*srcPtr]; !exists {
-			trustedMap[*srcPtr] = srcPtr
-		}
-	}
-	c.data.TrustedSources = make([]*string, 0, len(trustedMap))
-	for _, srcPtr := range trustedMap {
-		c.data.TrustedSources = append(c.data.TrustedSources, srcPtr)
-	}
-
-	// Merge Logger entries
-	for key, entry := range centralData.Data.Logger {
-		if _, ok := c.data.Logger[key]; !ok {
-			c.data.Logger[key] = entry
-		} else {
-			// Merge LoggerEntry fields - use maps for deduplication
-			existingEntry := c.data.Logger[key]
-
-			// Merge TotalSources
-			totalSourcesMap := make(map[string]*string)
-			for _, srcPtr := range existingEntry.TotalSources {
-				totalSourcesMap[*srcPtr] = srcPtr
-			}
-			for _, srcPtr := range entry.TotalSources {
-				if _, exists := totalSourcesMap[*srcPtr]; !exists {
-					totalSourcesMap[*srcPtr] = srcPtr
-				}
-			}
-			totalSources := make([]*string, 0, len(totalSourcesMap))
-			for _, srcPtr := range totalSourcesMap {
-				totalSources = append(totalSources, srcPtr)
-			}
-			existingEntry.TotalSources = totalSources
-
-			// Merge Indicators
-			for indKey, indSlice := range entry.Indicators {
-				if _, ok := existingEntry.Indicators[indKey]; !ok {
-					existingEntry.Indicators[indKey] = indSlice
-				} else {
-					// Merge slices with deduplication
-					indMap := make(map[string]*string)
-					for _, vPtr := range existingEntry.Indicators[indKey] {
-						indMap[*vPtr] = vPtr
-					}
-					for _, vPtr := range indSlice {
-						if _, exists := indMap[*vPtr]; !exists {
-							indMap[*vPtr] = vPtr
-						}
-					}
-					merged := make([]*string, 0, len(indMap))
-					for _, vPtr := range indMap {
-						merged = append(merged, vPtr)
-					}
-					existingEntry.Indicators[indKey] = merged
-				}
-			}
-
-			// Merge Types
-			for typeKey, sourcesSlice := range entry.Types {
-				if _, ok := existingEntry.Types[typeKey]; !ok {
-					existingEntry.Types[typeKey] = sourcesSlice
-				} else {
-					// Merge slices with deduplication
-					srcMap := make(map[string]*string)
-					for _, srcPtr := range existingEntry.Types[typeKey] {
-						srcMap[*srcPtr] = srcPtr
-					}
-					for _, srcPtr := range sourcesSlice {
-						if _, exists := srcMap[*srcPtr]; !exists {
-							srcMap[*srcPtr] = srcPtr
-						}
-					}
-					merged := make([]*string, 0, len(srcMap))
-					for _, srcPtr := range srcMap {
-						merged = append(merged, srcPtr)
-					}
-					existingEntry.Types[typeKey] = merged
-				}
-			}
-
-			c.data.Logger[key] = existingEntry
-		}
-	}
+	return result
 }
 
 // ClearMergedData releases references to merged central data to free memory between runs.

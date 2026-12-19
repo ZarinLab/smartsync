@@ -52,13 +52,13 @@ func (s *scannerState) GetOriginalPath(ids models.SyncID) string {
 	return ""
 }
 
-//ScannersDetectorHandler represents a scanner detector handler
+// ScannersDetectorHandler represents a scanner detector handler
 type ScannersDetectorHandler struct {
 	mergedMonitors  scannersDetectMergedData
 	sourcesToFilter map[string]bool
 }
 
-//NewScannersDetectorHandler creates new scanner detector handler
+// NewScannersDetectorHandler creates new scanner detector handler
 func NewScannersDetectorHandler() *ScannersDetectorHandler {
 	return &ScannersDetectorHandler{
 		mergedMonitors: scannersDetectMergedData{Monitor: map[string]map[string]map[string]bool{}},
@@ -94,12 +94,12 @@ func (s *ScannersDetectorHandler) ProcessDataFromCentralData(ctx context.Context
 	return s.ProcessData(ctx, state)
 }
 
-//NewState returns a struct representing the state
+// NewState returns a struct representing the state
 func (s *ScannersDetectorHandler) NewState() models.State {
 	return &scannerState{[]scannersDetectMergedData{}}
 }
 
-//ProcessData gets the last state and update the state according to the collected data
+// ProcessData gets the last state and update the state according to the collected data
 func (s *ScannersDetectorHandler) ProcessData(ctx context.Context, state models.State) models.State {
 	log.WithContext(ctx).Infof("processing scanner detector")
 	mergedSnapshots := scannersDetectMergedData{Monitor: map[string]map[string]map[string]bool{}}
@@ -154,7 +154,7 @@ func mergeStateToSnapshot(sdState *scannerState, mergedSnapshots scannersDetectM
 	}
 }
 
-//GetDependencies return the handlers that this handler is dependent on
+// GetDependencies return the handlers that this handler is dependent on
 func (s *ScannersDetectorHandler) GetDependencies() map[models.SyncID]models.SyncHandler {
 	return nil
 }

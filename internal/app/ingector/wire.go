@@ -19,17 +19,17 @@ package ingector
 import (
 	"context"
 
+	"openappsec.io/kafka/consumermanager"
+	redis2 "openappsec.io/redis"
 	"openappsec.io/smartsync-service/internal/app/drivers/eventconsumer"
 	"openappsec.io/smartsync-service/internal/app/learning"
 	s3repository "openappsec.io/smartsync-service/internal/pkg/db/s3"
 	"openappsec.io/smartsync-service/internal/pkg/lock/flock"
 	"openappsec.io/smartsync-service/internal/pkg/lock/redis"
-	"openappsec.io/kafka/consumermanager"
-	redis2 "openappsec.io/redis"
 
+	"openappsec.io/health"
 	"openappsec.io/smartsync-service/internal/app"
 	"openappsec.io/smartsync-service/internal/app/drivers/http/rest"
-	"openappsec.io/health"
 
 	"github.com/google/wire"
 	"openappsec.io/configuration"

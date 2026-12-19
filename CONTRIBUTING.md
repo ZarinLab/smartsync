@@ -1,37 +1,20 @@
-# open-appsec Contributing Guide
-Thank you for your interest in open-appsec. We welcome everyone that wishes to share their knowledge and expertise to enhance and expand the project. 
+# Contributing to SmartSync
 
-Read our [Code of Conduct](./CODE_OF_CONDUCT.md) to keep our community approachable and respectable.
+Target the ZarinLab fork’s `main` branch. Keep each change focused, include a regression test and describe any change to stored data, HTTP behavior or recovery. Follow the [code of conduct](CODE_OF_CONDUCT.md) and [security reporting guide](SECURITY.md).
 
-In this guide we will provide an overview of the various contribution options' guidelines - from reporting or fixing a bug, to suggesting an enhancement.
+## Verify a change
 
-## Reporting security vulnerabilities
+Stage the dependencies in the [build guide](BUILDING.md). Run these checks from the repository root with Python 3.10 or later and ShellCheck. The race detector needs a native Go toolchain with CGO and a C compiler.
 
-If you've found a vulnerability or a potential vulnerability in open-appsec please let us know at [security-alert@openappsec.io](mailto:security-alert@openappsec.io). We'll send a confirmation email to acknowledge your report within 24 hours, and we'll send an additional email when we've identified the issue positively or negatively.
+```sh
+./scripts/check.sh
+python3 scripts/check_docs.py
+shellcheck scripts/*.sh
+CGO_ENABLED=1 GOPROXY=off go test -race -mod=readonly ./...
+```
 
-An internal process will be activated upon determining the validity of a reported security vulnerability, which will end with releasing a fix and deciding on the applicable disclosure actions. The reporter of the issue will receive updates of this process' progress.
+Use `gofmt` on edited Go files. Keep generated Wire output separate from manual edits. Check the [container build and smoke test](BUILDING.md#build-and-test-the-image) before submitting runtime changes.
 
-## Reporting a bug
+[CI](.github/workflows/build.yml) checks scripts, guide links, modules, formatting, vet, tests, the Linux image and isolated startup. It runs on pushes to main, manually and on same-repository pull requests targeting main. Maintainers review fork changes before running them on a trusted branch.
 
-**Important - If the bug you wish to report regards a suspicion of a security vulnerability, please refer to the "Reporting security vulnerability" section**
-
-To report a bug, you can either open a new issue using a relevant [issue form](https://github.com/github/docs/issues/new/choose), or, alternatively, [contact us via our open-appsec open source distribution list](mailto:opensource@openappsec.io).
-
-Be sure to include a **title and clear description**, as much relevant information as possible, and a **code sample** or an **executable test case** demonstrating the expected behavior that is not occurring.
-
-## Contributing a fix to a bug
-
-Please [contact us via our open-appsec open source distribution list](mailto:opensource@openappsec.io) before writing your code. We will want to make sure we understand the boundaries of the proposed fix, that the relevant coding style is clear for the proposed fix's location in the code, and that the proposed contribution is relevant and eligible.
-
-## Proposing an enhancement
-
-Please [suggest your change via our open-appsec open source distribution list](mailto:opensource@openappsec.io) before writing your code. We will contact you to make sure we understand the boundaries of the proposed fix, that the relevant coding style is clear for the proposed fix's location in the code, and that the proposed contribution is relevant and eligible. There may be additional considerations that we would like to discuss with you before implementing the enhancement.
-
-## Open Source documentation issues
-
-For reporting or suggesting a change, of any issue detected in the documentation files of our open source repositories, please use the same guidelines as bug reports/fixes.
-
-# Final Thanks
-We value all efforts to read, suggest changes and/or contribute to our open source files. Thank you for your time and efforts.
-
-The open-appsec Team
+Use synthetic fixtures. Include exact commands and expected results, and distinguish local tests from live deployment observations.

@@ -19,10 +19,9 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/xml"
-	errs "errors"
 	"fmt"
 	"io"
-	"io/ioutil"
+
 	"math/rand"
 	"net/http"
 	"net/url"
@@ -94,7 +93,10 @@ func (a *Adapter) initialize(c Configuration) error {
 
 // GetFileRaw - download file, return raw data and true if data was decompressed
 func (a *Adapter) GetFileRaw(ctx context.Context, tenantID string, path string) ([]byte, bool, error) {
-	if path[:1] != "/" {
+	if path == "" {
+		return nil, false, errors.New("missing file path")
+	}
+	if path[0] != '/' {
 		path = "/" + path
 	}
 	path = a.baseURL + path
@@ -112,13 +114,13 @@ func (a *Adapter) GetFileRaw(ctx context.Context, tenantID string, path string) 
 		compressor, err := gzip.NewReader(b)
 		if err != nil {
 			log.WithContext(ctx).Warnf("failed to create reader, err: %v", err)
-			return []byte{}, false, errors.Wrapf(err, "failed to create reader %v", string(resp))
+			return []byte{}, false, errors.Wrap(err, "failed to open compressed learning data")
 		}
-		decompressed, err := ioutil.ReadAll(compressor)
+		decompressed, err := io.ReadAll(compressor)
 		defer compressor.Close()
-		if err != nil && !errs.Is(err, io.ErrUnexpectedEOF) {
+		if err != nil {
 			log.WithContext(ctx).Warnf("failed to decompress, err: %v, is EOF: %v", err, err == io.EOF)
-			return []byte{}, false, errors.Wrapf(err, "failed to decompress %v", string(resp))
+			return []byte{}, false, errors.Wrap(err, "failed to decompress learning data")
 		}
 		log.WithContext(ctx).Infof(
 			"decompress ok, compression ratio %v", float64(len(decompressed))/float64(len(resp)),
@@ -138,9 +140,9 @@ func (a *Adapter) GetFile(ctx context.Context, tenantID string, path string, out
 
 	err = json.Unmarshal(data, out)
 	if err != nil {
-		return isCompressed, errors.Wrapf(err, "failed to unmarshal %v", string(data))
+		return isCompressed, errors.Wrap(err, "failed to decode learning data")
 	}
-	log.WithContext(ctx).Debugf("got file: %v, post unmarshal: %v", path, out)
+	log.WithContext(ctx).Debugf("decoded file: %v", path)
 	return isCompressed, nil
 }
 
@@ -172,7 +174,7 @@ func (a *Adapter) getFile(ctx context.Context, tenantID string, path string) ([]
 		return []byte{}, errors.Errorf("get %v failed, status: %v", u.String(), resp.Status)
 	}
 
-	resBody, bodyErr := ioutil.ReadAll(resp.Body)
+	resBody, bodyErr := io.ReadAll(resp.Body)
 	if bodyErr != nil {
 		return []byte{}, errors.Errorf("read body from get file resp failed: %v", u.String(), bodyErr)
 	}
@@ -246,7 +248,7 @@ func (a *Adapter) putFileWithRetry(ctx context.Context, body []byte, path string
 			return nil
 		}
 
-		resBody, _ := ioutil.ReadAll(resp.Body)
+		resBody, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
 
 		err = errors.Errorf("Put %v failed, status: %v, body: %s", u.String(), resp.Status, resBody)
@@ -294,7 +296,7 @@ func (a *Adapter) GetFilesList(ctx context.Context, id models.SyncID) ([]string,
 		return []string{}, errors.Errorf("get %v failed, status: %v", u.String(), resp.Status)
 	}
 
-	resBody, bodyErr := ioutil.ReadAll(resp.Body)
+	resBody, bodyErr := io.ReadAll(resp.Body)
 	if bodyErr != nil {
 		return []string{}, errors.Errorf("read body from get file resp failed: %v", u.String(), bodyErr)
 	}
