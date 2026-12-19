@@ -16,7 +16,7 @@ FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e2
 COPY --from=builder /src/out/smartsync /go/bin/app
 COPY configs/ /configs/
 COPY LICENSE /usr/share/licenses/openappsec/LICENSE
-RUN apk add --no-cache libcap=2.78-r1 && \
+RUN apk add --no-cache libcap=2.78-r1 busybox=1.38.0-r13 busybox-binsh=1.38.0-r13 ssl_client=1.38.0-r13 && \
     adduser -D -u 1000 -g '' appuser && \
     setcap cap_net_bind_service=+eip /go/bin/app && \
     getcap /go/bin/app | grep -q 'cap_net_bind_service=eip'

@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '29 6 * * *'
 permissions:
   contents: read
 jobs:
@@ -24,3 +26,7 @@ jobs:
         run: docker build --platform linux/amd64 -f build/package/Dockerfile -t smartsync:check .
       - name: Check non-root startup and shutdown without an uplink
         run: ./scripts/smoke.sh smartsync:check
+      - name: Install verified Trivy
+        run: scripts/install-trivy.sh
+      - name: Scan the tested Alpine image and Go binary
+        run: scripts/scan-image.sh smartsync:check

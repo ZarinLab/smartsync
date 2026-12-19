@@ -6,11 +6,11 @@ Use this service for shared learning in a private hybrid deployment. [WAF Hop](h
 
 ## Try the container
 
-From a clean checkout, build the Linux amd64 image and test both HTTP listeners with no published ports. The smoke test removes the container on exit.
+Pull the public Linux amd64 image and run the [isolated smoke test](scripts/smoke.sh) from this checkout. It publishes no ports and removes the test container on exit.
 
 ```sh
-docker build --platform linux/amd64 -f build/package/Dockerfile -t smartsync:check .
-./scripts/smoke.sh smartsync:check
+docker pull --platform linux/amd64 ghcr.io/zarinlab/smartsync:v0.1.0
+./scripts/smoke.sh ghcr.io/zarinlab/smartsync:v0.1.0
 ```
 
 [Latest release](https://github.com/ZarinLab/smartsync/releases/latest) · [How it works](docs/README.md) · [Build](BUILDING.md) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md)

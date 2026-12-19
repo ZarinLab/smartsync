@@ -4,6 +4,14 @@
 
 Use a clean checkout or the source archive from the [latest release](https://github.com/ZarinLab/smartsync/releases/latest). Keep `dependencies/` with the source. It contains local Go modules referenced by [go.mod](go.mod).
 
+## Published image
+
+The [public Linux amd64 image](https://github.com/ZarinLab/smartsync/pkgs/container/smartsync) uses the v0.1.0 Go source with BusyBox, busybox-binsh and ssl_client updated to `1.38.0-r13` in the runtime layer. The original v0.1.0 source archive predates that runtime update. Use the immutable digest for deployments.
+
+```sh
+docker pull --platform linux/amd64 ghcr.io/zarinlab/smartsync@sha256:858d4ac749bb72f916eb6a5a4735590d5f7b9632cd85f405e9f52d782ee54678
+```
+
 ## Verify a release
 
 Download the named source archive and `SHA256SUMS` into an empty directory. On Linux, run these commands from that directory.

@@ -1,0 +1,56 @@
+name: Security
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '24 6 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install verified Trivy
+        run: scripts/install-trivy.sh
+      - name: Scan for secrets without logging matches
+        run: |
+          trivy fs --scanners secret --format json -o "$RUNNER_TEMP/secrets.json" .
+          jq -e '[.Results[]?.Secrets[]?] | length == 0' "$RUNNER_TEMP/secrets.json"
+      - name: Run actionlint, ShellCheck and OpenGrep
+        if: success() || failure()
+        run: scripts/scan-source.sh
+      - name: Check the Dockerfile
+        if: success() || failure()
+        run: |
+          trivy config --skip-check-update --format json -o "$RUNNER_TEMP/dockerfile.json" build/package
+          jq -c '.Results[].Misconfigurations[]? | {ID,Severity,Title}' "$RUNNER_TEMP/dockerfile.json"
+          jq -e 'any(.Results[]; .Type == "dockerfile") and
+            all(.Results[].Misconfigurations[]?; .Severity != "HIGH" and .Severity != "CRITICAL")' "$RUNNER_TEMP/dockerfile.json"
+
+  published:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install verified Trivy
+        run: scripts/install-trivy.sh
+      - name: Check the public release tag and scan its immutable digest
+        run: |
+          image=ghcr.io/zarinlab/smartsync
+          digest=sha256:858d4ac749bb72f916eb6a5a4735590d5f7b9632cd85f405e9f52d782ee54678
+          docker pull --platform linux/amd64 "$image:v0.1.0"
+          docker image inspect "$image:v0.1.0" | jq -e --arg ref "$image@$digest" '.[0].RepoDigests | index($ref) != null'
+          scripts/scan-image.sh "$image@$digest"
