@@ -37,8 +37,22 @@ jobs:
           jq -e 'any(.Results[]; .Type == "dockerfile") and
             all(.Results[].Misconfigurations[]?; .Severity != "HIGH" and .Severity != "CRITICAL")' "$RUNNER_TEMP/dockerfile.json"
 
+      - name: Validate private Kubernetes deployment and scan all resources
+        run: |
+          set -euo pipefail
+          curl -fsSL --proto '=https' --retry 3 https://files.pythonhosted.org/packages/05/8e/961c0007c59b8dd7729d542c61a4d537767a59645b82a0b521206e1e25c2/pyyaml-6.0.3.tar.gz -o "$RUNNER_TEMP/yaml.tgz"
+          echo "d76623373421df22fb4cf8817020cbb7ef15c725b9d5e45f17e189bfc384190f  $RUNNER_TEMP/yaml.tgz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/yaml.tgz" -C "$RUNNER_TEMP" pyyaml-6.0.3/lib
+          export PYTHONPATH="$RUNNER_TEMP/pyyaml-6.0.3/lib"
+          python3 scripts/check_kubernetes.py "$RUNNER_TEMP/trust"
+          trivy config --skip-check-update --config-data "$RUNNER_TEMP/trust" --format json -o "$RUNNER_TEMP/pods.json" deploy
+          jq -c '.Results[] | {Target,MisconfSummary,Misconfigurations}' "$RUNNER_TEMP/pods.json"
+          jq -e '([.Results[].Target] | sort) == ["kubernetes.yaml"] and
+            all(.Results[]; .Type == "kubernetes" and .MisconfSummary.Successes > 0 and
+              .MisconfSummary.Failures == 0 and (.Misconfigurations | length) == 0)' "$RUNNER_TEMP/pods.json"
+
   published:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -50,7 +64,9 @@ jobs:
       - name: Check the public release tag and scan its immutable digest
         run: |
           image=ghcr.io/zarinlab/smartsync
-          digest=sha256:858d4ac749bb72f916eb6a5a4735590d5f7b9632cd85f405e9f52d782ee54678
-          docker pull --platform linux/amd64 "$image:v0.1.0"
-          docker image inspect "$image:v0.1.0" | jq -e --arg ref "$image@$digest" '.[0].RepoDigests | index($ref) != null'
+          digest=sha256:d961c665f6719b7e21311e853be7a5d07983b8f1f701a02641561dabffeaeae6
+          docker pull --platform linux/amd64 "$image:v0.1.1"
+          docker image inspect "$image:v0.1.1" | jq -e --arg ref "$image@$digest" '.[0].RepoDigests | index($ref) != null'
           scripts/scan-image.sh "$image@$digest"
+      - name: Check the published pair on an internal network
+        run: scripts/test-pair.sh ghcr.io/zarinlab/smartsync@sha256:d961c665f6719b7e21311e853be7a5d07983b8f1f701a02641561dabffeaeae6

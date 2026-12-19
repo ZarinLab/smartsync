@@ -1,0 +1,109 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: smartsync
+  namespace: inspection
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: smartsync
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: waf-hop
+              app.kubernetes.io/instance: edge
+      ports:
+        - {protocol: TCP, port: 8081}
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: smartsync-shared-files
+      ports:
+        - {protocol: TCP, port: 8081}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: waf-learning-svc
+  namespace: inspection
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: smartsync
+  ports:
+    - {name: http, port: 80, targetPort: http}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: smartsync
+  namespace: inspection
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: smartsync
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: smartsync
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      nodeSelector:
+        kubernetes.io/os: linux
+        kubernetes.io/arch: amd64
+      securityContext:
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      terminationGracePeriodSeconds: 45
+      containers:
+        - name: smartsync
+          image: ghcr.io/zarinlab/smartsync@sha256:d961c665f6719b7e21311e853be7a5d07983b8f1f701a02641561dabffeaeae6
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            readOnlyRootFilesystem: true
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+          env:
+            - {name: LOG_LEVEL, value: info}
+            - {name: APPSEC_MODE, value: standalone}
+            - {name: SHARED_STORAGE_HOST, value: "waf-shared-storage-svc:80"}
+            - {name: FLOCK_ROOT, value: /tmp/cp}
+          ports:
+            - {name: http, containerPort: 8081}
+            - {name: health, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /health/ready, port: health}
+            timeoutSeconds: 2
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health/live, port: http}
+            timeoutSeconds: 3
+            periodSeconds: 15
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: "1", memory: 512Mi}
+          volumeMounts:
+            - {name: data, mountPath: /tmp/cp}
+      volumes:
+        - name: data
+          emptyDir: {sizeLimit: 64Mi}
