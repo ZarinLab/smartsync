@@ -9,10 +9,10 @@ Use this service for shared learning in a private hybrid deployment. [WAF Hop](h
 Pull the public Linux amd64 image and run the [isolated smoke test](scripts/smoke.sh) from this checkout. It publishes no ports and removes the test container on exit.
 
 ```sh
-docker pull --platform linux/amd64 ghcr.io/zarinlab/smartsync:v0.1.0
-./scripts/smoke.sh ghcr.io/zarinlab/smartsync:v0.1.0
+docker pull --platform linux/amd64 ghcr.io/zarinlab/smartsync:v0.1.1
+./scripts/smoke.sh ghcr.io/zarinlab/smartsync:v0.1.1
 ```
 
-[Latest release](https://github.com/ZarinLab/smartsync/releases/latest) · [How it works](docs/README.md) · [Build](BUILDING.md) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md)
+[Latest release](https://github.com/ZarinLab/smartsync/releases/latest) · [How it works](docs/README.md) · [Build](BUILDING.md) · [Kubernetes](docs/operations.md#private-kubernetes-deployment) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md)
 
 Maintained by ZarinLab as a fork of [openappsec/smartsync](https://github.com/openappsec/smartsync) under the [Apache License 2.0](LICENSE).

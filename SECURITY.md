@@ -12,8 +12,9 @@ Keep both HTTP listeners on a restricted network. Limit calls to authorized work
 
 [Security CI](.github/workflows/security.yml) runs on same-repository pull requests to main, pushes to main, manual dispatch and a daily schedule. Jobs use disposable GitHub-hosted runners with read-only repository permissions. They cannot publish releases or images.
 
-- **OpenGrep** checks source, tests and workflows with pinned rules. Parser errors and findings rated ERROR fail the check. Review warnings in the job log.
+- **OpenGrep** checks source, tests and workflows with pinned rules. Parser errors and findings rated WARNING or ERROR fail the check.
 - **Trivy** checks the source tree for secrets. A match fails CI without printing the matched value.
 - **actionlint and ShellCheck** validate workflow and shell syntax.
+- **Kubernetes** checks the deployment, exact image reference and network policy before supplying GHCR trust data to Trivy. Every Kubernetes finding fails CI. Without this data, standalone Trivy may flag GHCR (KSV-0125).
 - **Trivy configuration checks** block High and Critical Dockerfile findings.
-- **[Build CI](.github/workflows/build.yml)** scans the same Linux image that passed the smoke test, including Alpine and the embedded Go binary. Missing scan targets and High or Critical findings fail the job. Daily and manual security runs separately verify the public v0.1.0 tag against its digest and rescan the published image.
+- **[Build CI](.github/workflows/build.yml)** scans the same Linux image that passed the smoke test, including Alpine and the embedded Go binary. Missing scan targets and Medium, High or Critical findings fail the job. Security runs separately verify the public v0.1.1 tag against its digest and rescan the published image.

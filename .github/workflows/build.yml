@@ -30,3 +30,5 @@ jobs:
         run: scripts/install-trivy.sh
       - name: Scan the tested Alpine image and Go binary
         run: scripts/scan-image.sh smartsync:check
+      - name: Merge two synthetic learning windows with Shared Files
+        run: scripts/test-pair.sh smartsync:check

@@ -19,9 +19,7 @@ import (
 	"fmt"
 	"io/ioutil"
 	"os"
-	"path"
 	"path/filepath"
-	"strings"
 
 	"openappsec.io/ctxutils"
 	"openappsec.io/errors"
@@ -118,7 +116,7 @@ func readErrorFromFile(errorFilePath string) (map[string]ErrorResponse, error) {
 			return nil, errors.Wrapf(err, "Failed to get executable path")
 		}
 		exDir := filepath.Dir(exPath)
-		errorFilePath = strings.ReplaceAll(path.Join(exDir, errorFilePath), "\\", "/")
+		errorFilePath = filepath.Join(exDir, errorFilePath)
 		errorsJSON, err = ioutil.ReadFile(errorFilePath)
 		if err != nil {
 			return nil, errors.Wrapf(err, "Failed to read errors documentation file")

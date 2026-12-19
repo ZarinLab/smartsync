@@ -28,4 +28,4 @@ done
     --json "${rules[@]}" . > "$tmp/code.json"
 jq -c '.results[] | {severity:.extra.severity,rule:.check_id,file:.path,line:.start.line}' "$tmp/code.json"
 jq -e '(.paths.scanned | length > 0) and (.errors | length == 0) and
-    all(.results[]; .extra.severity != "ERROR")' "$tmp/code.json"
+    all(.results[]; .extra.severity != "ERROR" and .extra.severity != "WARNING")' "$tmp/code.json"

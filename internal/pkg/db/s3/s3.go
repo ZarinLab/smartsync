@@ -17,16 +17,17 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"encoding/xml"
 	"fmt"
 	"io"
-
-	"math/rand"
+	"math/big"
 	"net/http"
 	"net/url"
-	"openappsec.io/smartsync-service/models"
 	"time"
+
+	"openappsec.io/smartsync-service/models"
 
 	"openappsec.io/ctxutils"
 	"openappsec.io/errors"
@@ -226,7 +227,15 @@ func (a *Adapter) putFileWithRetry(ctx context.Context, body []byte, path string
 
 	for i := 0; i < maxRetries; i++ {
 		if i > 0 {
-			time.Sleep(time.Second*time.Duration(i) + time.Millisecond*time.Duration(rand.Int()%1000))
+			jitter, err := rand.Int(rand.Reader, big.NewInt(1000))
+			if err != nil {
+				return errors.Wrap(err, "failed to generate retry delay")
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(time.Second*time.Duration(i) + time.Millisecond*time.Duration(jitter.Int64())):
+			}
 			log.WithContext(ctx).Infof("retry request to %v", path)
 		}
 		requestReader := bytes.NewReader(body)

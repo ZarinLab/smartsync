@@ -6,10 +6,10 @@ Use a clean checkout or the source archive from the [latest release](https://git
 
 ## Published image
 
-The [public Linux amd64 image](https://github.com/ZarinLab/smartsync/pkgs/container/smartsync) uses the v0.1.0 Go source with BusyBox, busybox-binsh and ssl_client updated to `1.38.0-r13` in the runtime layer. The original v0.1.0 source archive predates that runtime update. Use the immutable digest for deployments.
+The [public Linux amd64 image](https://github.com/ZarinLab/smartsync/pkgs/container/smartsync) uses the checked-in runtime pins. Deploy by digest and verify the [Kubernetes settings](docs/operations.md#private-kubernetes-deployment) before upgrading.
 
 ```sh
-docker pull --platform linux/amd64 ghcr.io/zarinlab/smartsync@sha256:858d4ac749bb72f916eb6a5a4735590d5f7b9632cd85f405e9f52d782ee54678
+docker pull --platform linux/amd64 ghcr.io/zarinlab/smartsync@sha256:d961c665f6719b7e21311e853be7a5d07983b8f1f701a02641561dabffeaeae6
 ```
 
 ## Verify a release
@@ -18,8 +18,8 @@ Download the named source archive and `SHA256SUMS` into an empty directory. On L
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf smartsync-v0.1.0-source.tar.gz
-cd smartsync-v0.1.0
+tar -xzf smartsync-v0.1.1-source.tar.gz
+cd smartsync-v0.1.1
 ```
 
 ## Build and test the image
@@ -31,7 +31,9 @@ docker build --platform linux/amd64 -f build/package/Dockerfile -t smartsync:che
 ./scripts/smoke.sh smartsync:check
 ```
 
-The smoke test starts a non-root container with temporary storage and no uplink. It checks liveness on port 80, readiness on 8080 and a clean stop on SIGTERM. It makes no requests to a real learning store.
+The smoke test starts a non-root container with temporary storage and no uplink. It checks both probes on 8081 and 8080 and a clean stop on SIGTERM. It makes no requests to a real learning store.
+
+On a disposable Linux Docker host, [the paired test](scripts/test-pair.sh) pulls the reviewed Shared Files digest, creates an internal bridge and checks both agents’ contributions to indicator and type records across two synthetic windows. Run `scripts/test-pair.sh smartsync:check` after building that local tag. The host must be able to reach the bridge directly. This test requires no cloud registration.
 
 ## Build without Docker
 
