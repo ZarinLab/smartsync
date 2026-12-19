@@ -17,6 +17,7 @@ import (
 	"context"
 	"os"
 	"os/signal"
+	"syscall"
 	"time"
 
 	"openappsec.io/errors"
@@ -118,16 +119,8 @@ func (a *App) Start() error {
 
 	a.healthInit()
 
-	signalChan := make(chan os.Signal, 1)
-	signal.Notify(signalChan, os.Interrupt)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	go func() {
-		c := <-signalChan
-		log.WithContext(ctx).Infof("Received signal: %+v", c)
-		cancel()
-	}()
-
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	return a.serveDriver(ctx)
 }
 

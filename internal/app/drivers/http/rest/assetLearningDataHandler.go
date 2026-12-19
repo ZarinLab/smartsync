@@ -36,7 +36,7 @@ func (a *Adapter) RetrieveAssetLearningData(writer http.ResponseWriter, request 
 
 	if !ok {
 		errorHandling(ctx, writer, request,
-			errors.Errorf("failed to cast tenant id from context to string, type: %t",
+			errors.Errorf("failed to cast tenant id from context to string, type: %T",
 				ctxutils.Extract(ctx, ctxutils.ContextKeyTenantID)),
 			"da60ba0e-dc40-478f-a760-e166a2719306",
 			"Failed to extract tenant ID")
@@ -82,6 +82,7 @@ func (a *Adapter) RetrieveAssetLearningData(writer http.ResponseWriter, request 
 		errorHandling(ctx, writer, request, err, "27900368-91a2-488a-ab36-6e3f4d80e13e",
 			fmt.Sprintf("Failed getting files, tenantID: %s assetID: %s",
 				tenantID, requestData.AssetID))
+		return
 	}
 
 	responses.HTTPReturn(

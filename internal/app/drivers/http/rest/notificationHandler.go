@@ -22,11 +22,11 @@ import (
 	"time"
 
 	"github.com/hashicorp/go-uuid"
-	"openappsec.io/smartsync-service/models"
 	"openappsec.io/ctxutils"
 	"openappsec.io/errors"
 	"openappsec.io/httputils/responses"
 	"openappsec.io/log"
+	"openappsec.io/smartsync-service/models"
 )
 
 // NotifySync handle sync notification event

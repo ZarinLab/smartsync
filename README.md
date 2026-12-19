@@ -1,44 +1,18 @@
-<div align=center>
-<img src="https://i2-s3-ui-static-content-prod-10.s3.eu-west-1.amazonaws.com/elpis/tree-no-bg-256.png" width="100" height="100"> 
-<h1>openappsec/smartsync</h1>
-</div>
+# SmartSync
 
-## About
+SmartSync combines learning data from multiple open-appsec agents into a model for each asset. In standalone mode it reads and writes learning records through [SmartSync Shared Files](https://github.com/ZarinLab/smartsync-shared-files).
 
-open-appsec is a machine learning security engine that preemptively and automatically prevent threats against Web Application & APIs.
+Use this service for shared learning in a private hybrid deployment. [WAF Hop](https://github.com/ZarinLab/waf-hop) runs offline by default without either SmartSync service.
 
-open-appsec smartsync service is in charge of correlating learning data from multiple agent instances and delivering a unified learning model for each asset.
+## Try the container
 
-## open-appsec smartsync service compilation instructions
+From a clean checkout, build the Linux amd64 image and test both HTTP listeners with no published ports. The smoke test removes the container on exit.
 
-### Prequisites
-
-In order to build the service process - golang 1.18 must be deployed on build machine.
-Instructions how to install golang can be found here: https://go.dev/doc/install
-
-(The above is not needed when building the service as a container)
-
-### Compiling smartsync service process
-
-1. Clone this repository 
-2. Build using golang
-
-```bash
- $ git clone https://github.com/openappsec/smartsync.git
- $ cd smartsync/
- $ go build -o server ./cmd/server/main.go
+```sh
+docker build --platform linux/amd64 -f build/package/Dockerfile -t smartsync:check .
+./scripts/smoke.sh smartsync:check
 ```
 
-### Building smartsync service container
+[Latest release](https://github.com/ZarinLab/smartsync/releases/latest) · [How it works](docs/README.md) · [Build](BUILDING.md) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md)
 
-1. Clone this repository 
-2. Build docker image using docker client
-
-```bash
- $ git clone https://github.com/openappsec/smartsync.git
- $ cd smartsync/
- $ docker build -f build/package/Dockerfile . -t smartsync
-```
-
-## License
-open-appsec/smartsync is open source and available under the Apache 2.0 license.
+Maintained by ZarinLab as a fork of [openappsec/smartsync](https://github.com/openappsec/smartsync) under the [Apache License 2.0](LICENSE).

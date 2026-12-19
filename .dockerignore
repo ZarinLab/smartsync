@@ -1,0 +1,11 @@
+**
+!build/package/Dockerfile
+!go.mod
+!go.sum
+!cmd/
+!configs/
+!dependencies/
+!internal/
+!scripts/check.sh
+!LICENSE
+!models/
