@@ -15,6 +15,8 @@ package rest
 
 import (
 	"context"
+	stderrors "errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"time"
@@ -88,20 +90,20 @@ func (a *Adapter) Start() error {
 	return <-errCh
 }
 
-// Stop REST webserver
+// Stop closes both listeners to new requests before waiting for active
+// requests to finish. Both drains share the caller's deadline.
 func (a *Adapter) Stop(ctx context.Context) error {
-	var stopError error
-
-	// Doesn't block if no connections, but will otherwise wait
-	// until the timeout deadline.
 	log.WithContext(ctx).Infoln("Shutting down server...")
-	if err := a.server.Shutdown(ctx); err != nil {
-		stopError = errors.New("Failed to gracefully stop server")
+	drain := func(name string, server Server) error {
+		if err := server.Shutdown(ctx); err != nil {
+			return fmt.Errorf("drain %s listener: %w", name, err)
+		}
+		return nil
 	}
-	if err := a.altServer.Shutdown(ctx); err != nil {
-		stopError = errors.Wrap(stopError, "Failed to gracefully stop alternate server")
-	}
-	return stopError
+	primary := make(chan error, 1)
+	go func() { primary <- drain("primary", a.server) }()
+	alternate := drain("alternate", a.altServer)
+	return stderrors.Join(<-primary, alternate)
 }
 
 // NewAdapter is a rest adapter provider

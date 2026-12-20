@@ -40,3 +40,65 @@ func TestStartReportsEitherListenerFailure(t *testing.T) {
 		})
 	}
 }
+
+type drainingListener struct {
+	started chan struct{}
+	release chan struct{}
+	err     error
+}
+
+func (l *drainingListener) ListenAndServe() error { return nil }
+
+func (l *drainingListener) Shutdown(ctx context.Context) error {
+	close(l.started)
+	select {
+	case <-l.release:
+		return l.err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func TestStopDrainsBothListenersWithinOneDeadline(t *testing.T) {
+	for _, tc := range []struct {
+		name               string
+		primary, alternate error
+	}{
+		{"success", nil, nil},
+		{"alternate only", nil, errors.New("alternate failed")},
+		{"primary only", errors.New("primary failed"), nil},
+		{"both", errors.New("primary failed"), errors.New("alternate failed")},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			p := &drainingListener{make(chan struct{}), make(chan struct{}), tc.primary}
+			q := &drainingListener{make(chan struct{}), make(chan struct{}), tc.alternate}
+			a := Adapter{server: p, altServer: q}
+			done := make(chan error, 1)
+			go func() { done <- a.Stop(ctx) }()
+			for _, l := range []*drainingListener{p, q} {
+				select {
+				case <-l.started:
+				case <-ctx.Done():
+					t.Fatal("one listener blocked shutdown of the other")
+				}
+			}
+			close(q.release)
+			close(p.release)
+			select {
+			case err := <-done:
+				if (err == nil) != (tc.primary == nil && tc.alternate == nil) {
+					t.Fatalf("unexpected shutdown result: %v", err)
+				}
+				for _, cause := range []error{tc.primary, tc.alternate} {
+					if cause != nil && !errors.Is(err, cause) {
+						t.Fatalf("lost %v in %v", cause, err)
+					}
+				}
+			case <-ctx.Done():
+				t.Fatal("shutdown did not finish")
+			}
+		})
+	}
+}
