@@ -38,4 +38,9 @@ For direct runs, update port mappings from container port 80 to 8081. Pre-create
 
 Back up the volume and verify a restore on separate storage. Save the previous executable or image, configuration and permissions. Drain new work, wait for in-flight writes and stop the old process with SIGTERM. Never run competing versions against the same volume.
 
+On SIGTERM, the primary and alternate HTTP listeners stop accepting new
+connections concurrently. Both drain within the same 15-second service
+shutdown deadline. Check the exit status and logs for failures on either
+listener. Allow time for endpoint withdrawal before sending SIGTERM.
+
 Test on a restored copy first. If probes fail or stored output differs unexpectedly, stop the new instance, preserve its state, restore the previous version and repeat verification. Restore data only from a verified backup after checking for newer writes.
