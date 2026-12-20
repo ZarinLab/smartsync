@@ -9,7 +9,7 @@ Use a clean checkout or the source archive from the [latest release](https://git
 The [public Linux amd64 image](https://github.com/ZarinLab/smartsync/pkgs/container/smartsync) uses the checked-in runtime pins. Deploy by digest and verify the [Kubernetes settings](docs/operations.md#private-kubernetes-deployment) before upgrading.
 
 ```sh
-docker pull --platform linux/amd64 ghcr.io/zarinlab/smartsync@sha256:d961c665f6719b7e21311e853be7a5d07983b8f1f701a02641561dabffeaeae6
+docker pull --platform linux/amd64 ghcr.io/zarinlab/smartsync@sha256:a6ada00fcbfb966d2d54dab1af470f49e48a4afe78efbb22f1f26db9c4e009a0
 ```
 
 ## Verify a release
@@ -18,8 +18,8 @@ Download the named source archive and `SHA256SUMS` into an empty directory. On L
 
 ```sh
 sha256sum -c SHA256SUMS
-tar -xzf smartsync-v0.1.1-source.tar.gz
-cd smartsync-v0.1.1
+tar -xzf smartsync-v0.1.2-source.tar.gz
+cd smartsync-v0.1.2
 ```
 
 ## Build and test the image

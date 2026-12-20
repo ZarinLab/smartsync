@@ -17,7 +17,7 @@ Keep both HTTP listeners on a restricted network. Limit calls to authorized work
 - **actionlint and ShellCheck** validate workflow and shell syntax.
 - **Kubernetes** checks the deployment, exact image reference and network policy before supplying GHCR trust data to Trivy. Every Kubernetes finding fails CI. Without this data, standalone Trivy may flag GHCR (KSV-0125).
 - **Trivy configuration checks** block High and Critical Dockerfile findings.
-- **[Build CI](.github/workflows/build.yml)** scans the same Linux image that passed the smoke test, including Alpine and the embedded Go binary. Missing scan targets and Medium, High or Critical findings fail the job. Security runs separately verify the public v0.1.1 tag against its digest and rescan the published image.
+- **[Build CI](.github/workflows/build.yml)** scans the same Linux image that passed the smoke test, including Alpine and the embedded Go binary. Missing scan targets and Medium, High or Critical findings fail the job. Security runs separately verify the public v0.1.2 tag against its digest and rescan the published image.
 
 ## Security patches
 
