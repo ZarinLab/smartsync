@@ -7,7 +7,7 @@ import yaml
 
 
 NAME = "smartsync"
-IMAGE = "ghcr.io/zarinlab/smartsync@sha256:d961c665f6719b7e21311e853be7a5d07983b8f1f701a02641561dabffeaeae6"
+IMAGE = "ghcr.io/zarinlab/smartsync@sha256:a6ada00fcbfb966d2d54dab1af470f49e48a4afe78efbb22f1f26db9c4e009a0"
 UID = 10001
 LABEL = "app.kubernetes.io/name"
 
