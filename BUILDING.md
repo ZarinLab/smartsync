@@ -61,3 +61,18 @@ sha256sum out/smartsync
 ```
 
 Confirm `GOOS=linux`, `GOARCH=amd64` and `CGO_ENABLED=0` in the printed build settings. Preserve the [configuration files](configs/bootstrapConfig.yaml) and [error catalogue](configs/error-responses.json) under `configs/` in the working directory. Review the [runtime settings](docs/operations.md) before starting a service.
+
+## Stable publication
+
+A reviewed change to `VERSION` on protected `main` declares a release.
+Use a higher stable version without a leading v. The Main workflow requires
+the build and security workflows, then builds, smoke-tests and scans the
+candidate again before pushing the Linux amd64 image. It checks the pulled
+image ID and publishes the source archive, `IMAGE` (the registry digest)
+and `SHA256SUMS` for the same commit. No registry credentials are needed
+for consumers. Pull the digest in the verified release's `IMAGE` file.
+Deployment examples stay pinned until their upgrade is tested.
+
+An unchanged version skips publication. If publication fails after an image
+or tag exists, inspect the partial release before choosing a fresh version.
+Never repoint a published tag.

@@ -1,0 +1,90 @@
+name: Main
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    uses: ./.github/workflows/build.yml
+  security:
+    uses: ./.github/workflows/security.yml
+  release:
+    needs: [verify, security]
+    if: github.repository == 'ZarinLab/smartsync' && github.ref == 'refs/heads/main' && github.ref_protected
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency: stable-release
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Check declared stable version and exact main commit
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(cat VERSION)
+          [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          tag=v$version
+          last=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          if [[ "$last" == "$tag" ]]; then exit 0; fi
+          [[ "$(printf '%s\n' "$last" "$tag" | sort -V | tail -1)" == "$tag" ]]
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            echo "Existing tag without matching latest release. Inspect before retrying." >&2
+            exit 1
+          fi
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Test the candidate bytes before publication
+        if: steps.candidate.outputs.tag
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 -f build/package/Dockerfile --label "org.opencontainers.image.revision=$GITHUB_SHA" -t candidate:check .
+          scripts/smoke.sh candidate:check
+          scripts/test-pair.sh candidate:check
+          scripts/install-trivy.sh
+          PATH="$RUNNER_TEMP/security-bin:$PATH" scripts/scan-image.sh candidate:check
+      - name: Publish a new immutable version and verify registry readback
+        if: steps.candidate.outputs.tag
+        env:
+          TAG: ${{ steps.candidate.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          image=ghcr.io/zarinlab/smartsync
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if docker manifest inspect "$image:$TAG" >/dev/null 2>error.log; then
+            echo "Refusing to overwrite an existing image" >&2
+            exit 1
+          fi
+          grep -Eqi 'manifest unknown|no such manifest|manifest_unknown|not found' error.log
+          docker tag candidate:check "$image:$TAG"
+          docker push "$image:$TAG"
+          docker pull --platform linux/amd64 "$image:$TAG"
+          [[ "$(docker image inspect -f '{{.Id}}' candidate:check)" == "$(docker image inspect -f '{{.Id}}' "$image:$TAG")" ]]
+          mkdir dist
+          docker image inspect "$image:$TAG" | jq -er --arg prefix "$image@" '.[0].RepoDigests | map(select(startswith($prefix))) | unique | select(length==1) | .[0]' >dist/IMAGE
+          git archive --format=tar --prefix="smartsync-$TAG/" "$GITHUB_SHA" | gzip -n >"dist/smartsync-$TAG-source.tar.gz"
+
+      - name: Publish checksummed assets from the verified revision
+        if: steps.candidate.outputs.tag
+        env:
+          TAG: ${{ steps.candidate.outputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
+          (cd dist && sha256sum ./* >SHA256SUMS && sha256sum -c SHA256SUMS)
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "$TAG" --generate-notes
