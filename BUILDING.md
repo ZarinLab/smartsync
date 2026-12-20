@@ -35,6 +35,8 @@ The smoke test starts a non-root container with temporary storage and no uplink.
 
 On a disposable Linux Docker host, [the paired test](scripts/test-pair.sh) pulls the reviewed Shared Files digest, creates an internal bridge and checks both agents’ contributions to indicator and type records across two synthetic windows. Run `scripts/test-pair.sh smartsync:check` after building that local tag. The host must be able to reach the bridge directly. This test requires no cloud registration.
 
+The same job seeds an existing score of 10 and runs four additional windows on one asset. With ten distinct ordinary sources in full agreement, Type gains 25 per window. Indicators gains approximately 52.4 because its minimum source count is three. The test checks each score and its confidence flag, repeats sources within and across agents, and resubmits the same window while the merger is running. Repeating a single source must never meet the minimum. This checks immediate retries within the active lock lifetime. It makes no guarantee about replay after a restart.
+
 ## Build without Docker
 
 On Linux amd64, stage Go 1.27.5 and the modules in a clean environment. Run from the source root in the same shell. The example uses the public Go proxy without a direct VCS fallback. Use an approved mirror if required.
