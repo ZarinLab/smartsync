@@ -2,7 +2,7 @@
 
 SmartSync combines learning data from multiple open-appsec agents into a model for each asset. In standalone mode it reads and writes learning records through [SmartSync Shared Files](https://github.com/ZarinLab/smartsync-shared-files).
 
-[Shieldwarden WAF](https://github.com/ZarinLab/waf-hop) runs offline by default. To share learning across replicas without cloud registration, enable the [private learning platform](https://github.com/ZarinLab/waf-hop/blob/main/docs/platform.md). It installs both SmartSync services with mutual TLS and persistent storage.
+[Shieldwarden WAF](https://github.com/ZarinLab/shieldwarden) runs offline by default. To share learning across replicas without cloud registration, enable the [private learning platform](https://github.com/ZarinLab/shieldwarden/blob/main/docs/platform.md). It installs both SmartSync services with mutual TLS and persistent storage.
 
 ## Try the container
 
