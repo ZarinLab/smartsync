@@ -20,7 +20,7 @@ The bundled reverse proxy setting is a placeholder. Configure the storage host b
 
 ## Private Kubernetes deployment
 
-Review the [manifest](../deploy/kubernetes.yaml) for a dedicated `inspection` namespace and Shieldwarden Helm release `edge` (chart `waf-hop`). Require an enforcing network plugin, restricted pod admission and trusted control of pod labels. Check for additive policies. Apply network restrictions before the workload. Only the ClusterIP Service exposes port 80, targeting 8081. The second listener on 8080 serves the same routes and stays outside the Service. Restrict configuration routes separately at the HTTP layer.
+Review the [manifest](../deploy/kubernetes.yaml) for a dedicated `inspection` namespace and ShieldWarden Helm release `edge` (chart `waf-hop`). Require an enforcing network plugin, restricted pod admission and trusted control of pod labels. Check for additive policies. Apply network restrictions before the workload. Only the ClusterIP Service exposes port 80, targeting 8081. The second listener on 8080 serves the same routes and stays outside the Service. Restrict configuration routes separately at the HTTP layer.
 
 Use Linux amd64 nodes. A single replica uses Recreate to avoid competing writers. Allow downtime. Start with 100m CPU and 128 MiB requested, limited to one core and 512 MiB. Measure actual workload and adjust. The pod runs as UID/GID 10001 with no capabilities, a read-only root and runtime default seccomp.
 
