@@ -65,9 +65,9 @@ jobs:
       - name: Check the public release tag and scan its immutable digest
         run: |
           image=ghcr.io/zarinlab/smartsync
-          digest=sha256:a6ada00fcbfb966d2d54dab1af470f49e48a4afe78efbb22f1f26db9c4e009a0
-          docker pull --platform linux/amd64 "$image:v0.1.2"
-          docker image inspect "$image:v0.1.2" | jq -e --arg ref "$image@$digest" '.[0].RepoDigests | index($ref) != null'
+          digest=sha256:e782b628042a595f4f09de9256b3236319db8988bfc954a1d2b6b640998d53e1
+          docker pull --platform linux/amd64 "$image:v0.1.3"
+          docker image inspect "$image:v0.1.3" | jq -e --arg ref "$image@$digest" '.[0].RepoDigests | index($ref) != null'
           scripts/scan-image.sh "$image@$digest"
       - name: Check the published pair on an internal network
-        run: scripts/test-pair.sh ghcr.io/zarinlab/smartsync@sha256:a6ada00fcbfb966d2d54dab1af470f49e48a4afe78efbb22f1f26db9c4e009a0
+        run: scripts/test-pair.sh ghcr.io/zarinlab/smartsync@sha256:e782b628042a595f4f09de9256b3236319db8988bfc954a1d2b6b640998d53e1
