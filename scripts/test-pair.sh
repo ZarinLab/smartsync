@@ -2,7 +2,7 @@
 # Run on a disposable Linux Docker host with direct access to its internal bridge.
 set -euo pipefail
 merger=${1:?supply the local merger image}
-storage=ghcr.io/zarinlab/smartsync-shared-files@sha256:962557b77d8999866afba2cc1dbd08482c269d18be29b465da9f187652f544c5
+storage=ghcr.io/zarinlab/smartsync-shared-files@sha256:60542ca54d18b054a9091e60ef622f838dd055366bbc459404d665354aa54bf1
 docker pull --platform linux/amd64 "$storage"
 network=$(docker network create --internal "learning-$$")
 files=
