@@ -1,9 +1,10 @@
 module openappsec.io/errors
 
-go 1.18
+go 1.26.0
 
 require (
+	golang.org/x/xerrors v0.0.0-20240903120638-7835f813f4da
 	openappsec.io/ctxutils v0.5.0
-	golang.org/x/xerrors v0.0.0-20200804184101-5ec99f83aff1
 )
 
+replace openappsec.io/ctxutils => ../ctxutils
