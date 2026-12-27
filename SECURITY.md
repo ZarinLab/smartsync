@@ -33,3 +33,23 @@ build and security jobs to succeed on the current commit against up-to-date
 Add a `hold` label or request review to keep a patch open. Image changes,
 other upgrades and unresolved findings need maintainer review. Releases and
 image publication remain manual.
+
+## Verify release assets
+
+Starting with v0.1.4, download the assets into a fresh directory. Use Cosign
+to authenticate the checksum list before checking the downloaded files.
+
+```sh
+cosign verify-blob --bundle SHA256SUMS.sigstore.json \
+  --certificate-identity https://github.com/ZarinLab/smartsync/.github/workflows/main.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com SHA256SUMS
+sha256sum -c SHA256SUMS
+```
+
+The signed list covers the immutable image reference in `IMAGE`. Verify
+the registry signature on the same digest before using it.
+
+```sh
+cosign verify --certificate-identity https://github.com/ZarinLab/smartsync/.github/workflows/main.yml@refs/heads/main \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com "$(cat IMAGE)"
+```
