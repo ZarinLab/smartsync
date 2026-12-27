@@ -18,6 +18,7 @@ jobs:
     concurrency: stable-release
     permissions:
       contents: write
+      id-token: write
       packages: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -52,6 +53,11 @@ jobs:
           scripts/test-pair.sh candidate:check
           scripts/install-trivy.sh
           PATH="$RUNNER_TEMP/security-bin:$PATH" scripts/scan-image.sh candidate:check
+      - name: Install pinned Cosign
+        if: steps.candidate.outputs.tag
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        with:
+          cosign-release: v3.1.7
       - name: Publish a new immutable version and verify registry readback
         if: steps.candidate.outputs.tag
         env:
@@ -76,6 +82,11 @@ jobs:
           [[ "$(docker image inspect -f '{{.Id}}' candidate:check)" == "$(docker image inspect -f '{{.Id}}' "$image:$TAG")" ]]
           mkdir dist
           docker image inspect "$image:$TAG" | jq -er --arg prefix "$image@" '.[0].RepoDigests | map(select(startswith($prefix))) | unique | select(length==1) | .[0]' >dist/IMAGE
+          ref=$(cat dist/IMAGE)
+          [[ "$ref" == "$image@"* && "${ref#*@}" =~ ^sha256:[a-f0-9]{64}$ ]]
+          cosign sign --yes "$ref"
+          cosign verify --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$ref" >/dev/null
           git archive --format=tar --prefix="smartsync-$TAG/" "$GITHUB_SHA" | gzip -n >"dist/smartsync-$TAG-source.tar.gz"
 
       - name: Publish checksummed assets from the verified revision
@@ -87,4 +98,9 @@ jobs:
           set -euo pipefail
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           (cd dist && sha256sum ./* >SHA256SUMS && sha256sum -c SHA256SUMS)
+          cosign sign-blob --yes --bundle dist/SHA256SUMS.sigstore.json dist/SHA256SUMS
+          cosign verify-blob --bundle dist/SHA256SUMS.sigstore.json \
+            --certificate-identity "https://github.com/$GITHUB_WORKFLOW_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com dist/SHA256SUMS
+          [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]]
           gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "$TAG" --generate-notes

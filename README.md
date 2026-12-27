@@ -9,8 +9,8 @@ SmartSync combines learning data from multiple open-appsec agents into a model f
 Pull the public Linux amd64 image and run the [isolated smoke test](scripts/smoke.sh) from this checkout. It publishes no ports and removes the test container on exit.
 
 ```sh
-docker pull --platform linux/amd64 ghcr.io/zarinlab/smartsync:v0.1.3
-./scripts/smoke.sh ghcr.io/zarinlab/smartsync:v0.1.3
+docker pull --platform linux/amd64 ghcr.io/zarinlab/smartsync:v0.1.4
+./scripts/smoke.sh ghcr.io/zarinlab/smartsync:v0.1.4
 ```
 
 [Latest release](https://github.com/ZarinLab/smartsync/releases/latest) · [How it works](docs/README.md) · [Build](BUILDING.md) · [Kubernetes](docs/operations.md#private-kubernetes-deployment) · [Operations](docs/operations.md) · [Contributing](CONTRIBUTING.md)
